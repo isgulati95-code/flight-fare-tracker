@@ -2,8 +2,7 @@ name: Daily fare capture
 
 on:
   # Manual only. Press "Run workflow" on the Actions tab once a day.
-  # No scheduled timer: GitHub's cron proved unreliable, whereas a manual run
-  # always executes. This also keeps usage to one run/day, within the free API tier.
+  # A search already captured today is skipped, so a second press uses no credits.
   workflow_dispatch: {}
 
 # Allow the job to commit the updated database + dashboard back to the repo.
@@ -14,12 +13,17 @@ concurrency:
   group: fare-capture
   cancel-in-progress: false
 
+env:
+  TZ: Asia/Kolkata   # capture dates and timestamps in IST
+
 jobs:
   capture:
     runs-on: ubuntu-latest
     steps:
       - name: Check out repo
         uses: actions/checkout@v4
+        with:
+          ref: main
 
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -29,7 +33,7 @@ jobs:
       - name: Install dependencies
         run: pip install -r requirements.txt
 
-      - name: Capture fares and rebuild dashboard
+      - name: Capture fares and aviation, rebuild dashboard
         env:
           SERPAPI_KEY: ${{ secrets.SERPAPI_KEY }}
         run: python capture.py
@@ -37,15 +41,25 @@ jobs:
       - name: Publish dashboard as index.html (for GitHub Pages)
         run: cp dashboard.html index.html
 
-      - name: Commit updated data (only when there is genuinely new data)
+      - name: Commit and push (rebuilds on top if the aviation job pushed meanwhile)
         run: |
           git config user.name  "fare-tracker-bot"
           git config user.email "actions@github.com"
           git add prices.db aviation.db
           if git diff --cached --quiet; then
             echo "No new data today — skipping (dashboard already up to date)."
-          else
-            git add dashboard.html index.html fares.xlsx aviation.xlsx
-            git commit -m "Daily capture $(date -u +%Y-%m-%d)"
-            git push
+            exit 0
           fi
+          cp prices.db "$RUNNER_TEMP/prices.db"
+          for attempt in 1 2 3; do
+            git add prices.db aviation.db dashboard.html index.html fares.xlsx aviation.xlsx
+            git commit -m "Daily capture $(date +%Y-%m-%d)" || true
+            if git push; then exit 0; fi
+            echo "Push rejected (attempt $attempt): rebuilding on the latest main"
+            git fetch origin main
+            git reset --hard origin/main
+            cp "$RUNNER_TEMP/prices.db" prices.db   # only this job writes prices.db
+            python capture.py --skip-fares
+            cp dashboard.html index.html
+          done
+          exit 1

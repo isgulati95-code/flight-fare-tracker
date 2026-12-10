@@ -1,0 +1,10 @@
+month,delhi_inr_per_kl,status,note
+2026-04,104927,official,IOCL domestic-airline price; government cap Apr-Jun
+2026-05,104927,official,cap
+2026-06,112650,official,"weighted: capped 104927 to 7 Jun, 115000 from 8 Jun (Business Standard 1 Jul 2026: July cut was from Rs 115/l)"
+2026-07,110000,official,"Rs 110/l, cut Rs 5 on 1 Jul (Business Standard 1 Jul 2026); reported in round litres"
+2026-08,115000,official,"Rs 115/l, +Rs 5,000/kl on 1 Aug (Zee Business 1 Aug 2026); reported in round litres"
+2026-09,121280,official,IndiGo model v2 notes
+2026-10,137120,official,IndiGo model v2 notes
+2026-11,138588,official,IndiGo model v2 notes
+2026-12,115009,official,"Rs 1,15,008/kl, cut Rs 23.5/l on 1 Dec (PSUWatch); kept 115009 from Indigo Model v2 notes"

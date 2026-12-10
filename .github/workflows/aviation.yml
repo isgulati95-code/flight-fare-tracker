@@ -1,0 +1,59 @@
+name: Aviation capture (scheduled)
+
+# The Ministry of Civil Aviation dashboard shows only the previous day, so a missed
+# day is lost for good. This job needs no SerpApi credits, so it runs several times a
+# day and commits only when a new report day appears. The fare button is separate.
+on:
+  schedule:
+    - cron: "20 2,5,8,11,14 * * *"   # 07:50, 10:50, 13:50, 16:50, 19:50 IST
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+concurrency:
+  group: aviation-capture
+  cancel-in-progress: false
+
+env:
+  TZ: Asia/Kolkata
+
+jobs:
+  aviation:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repo
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Capture aviation, rebuild dashboard (no fare searches)
+        run: python capture.py --skip-fares && cp dashboard.html index.html
+
+      - name: Commit and push if a new report day arrived
+        run: |
+          git config user.name  "fare-tracker-bot"
+          git config user.email "actions@github.com"
+          for attempt in 1 2 3; do
+            git add aviation.db
+            if git diff --cached --quiet; then
+              echo "No new aviation report — nothing to commit."
+              exit 0
+            fi
+            git add aviation.xlsx dashboard.html index.html
+            git commit -m "Aviation capture $(date +%Y-%m-%d)"
+            if git push; then exit 0; fi
+            echo "Push rejected (attempt $attempt): redoing on the latest main"
+            git fetch origin main
+            git reset --hard origin/main
+            python capture.py --skip-fares && cp dashboard.html index.html
+          done
+          exit 1

@@ -1,70 +1,30 @@
-# Running the capture automatically every day
+# How the runs happen
 
-Goal: capture fares daily at 10 AM **without depending on your laptop being awake.**
+Two GitHub Actions workflows, both commit their results back to `main`, and GitHub Pages
+republishes the dashboard after each commit.
 
-## ✅ Recommended: GitHub Actions (free, runs in the cloud)
+| Workflow | Trigger | Does | SerpAPI credits |
+|---|---|---|---|
+| **Daily fare capture** (`capture.yml`) | Your button: Actions → Daily fare capture → Run workflow | Fares + insights, aviation, dashboard, Excel | 7 fixed + rotation from the month's surplus; never past 250 (0 if already captured today) |
+| **Aviation capture** (`aviation.yml`) | Automatic 5×/day (07:50, 10:50, 13:50, 16:50, 19:50 IST) + its own button | Aviation, dashboard, aviation Excel; commits only when a new report day arrives | none |
 
-Everything is already prepared in this repo:
-- `.github/workflows/capture.yml` runs `capture.py` daily at **10:00 IST**
-  (04:30 UTC) and commits the updated `prices.db` + `dashboard.html` back.
-- The API key is passed in as an encrypted secret — it is **never** in the code.
+Why the split: fares cost credits, so they stay on your button. Aviation is free and the
+government page shows only the previous day, so it is scheduled several times a day — if
+GitHub skips a slot, the next one still catches the day. The dashboard's health strip shows
+"days with aviation data, last 30" so you can see whether the schedule is keeping up.
 
-### One-time setup (~5 minutes)
+If both jobs push at the same moment, the second one rebuilds on top of the first
+(fares are only written by the fare job, so nothing is lost).
 
-1. **Create a new GitHub repo** (private is fine), e.g. `flight-fare-tracker`.
-   Do *not* add a README/.gitignore — this folder already has them.
+## One-time setup (already done)
+- Secret `SERPAPI_KEY` in Settings → Secrets and variables → Actions.
+- Settings → Actions → General → Workflow permissions → Read and write.
+- Settings → Pages → Deploy from branch `main`, folder `/`.
 
-2. **Add your SerpAPI key as a secret**
-   Repo → **Settings → Secrets and variables → Actions → New repository secret**
-   - Name: `SERPAPI_KEY`
-   - Value: your SerpAPI private key
+Pushing changes to files under `.github/workflows/` needs a token with the **workflow**
+scope as well as **repo**.
 
-3. **Allow Actions to commit back**
-   Repo → **Settings → Actions → General → Workflow permissions** →
-   select **Read and write permissions** → Save.
-
-4. **Push this project** (run in this folder):
-   ```bash
-   cd /Users/isg/Desktop/MMT
-   git remote add origin https://github.com/<your-username>/flight-fare-tracker.git
-   git branch -M main
-   git push -u origin main
-   ```
-
-5. **Test it now** (don't wait for 10 AM)
-   Repo → **Actions → "Daily fare capture" → Run workflow**.
-   After ~1 min it should commit a new capture. Check the commit history.
-
-### See the dashboard as a web page (optional)
-
-Repo → **Settings → Pages → Build and deployment → Deploy from a branch** →
-Branch `main`, folder `/ (root)` → Save.
-Your dashboard will be live at:
-`https://<your-username>.github.io/flight-fare-tracker/`
-(refreshes automatically after each daily run.)
-
-### Notes
-- GitHub sometimes delays scheduled runs by 5–15 min under load — fine for a
-  daily fare snapshot.
-- Every run costs 6 SerpAPI calls (~180/month) — within the free 250 tier.
-
----
-
-## Alternative: local only (no GitHub) — less reliable
-
-`launchd` can run it at 10 AM, but **only while the Mac is awake**. See the
-`com.mmt.faretracker.plist` in this folder:
-
+## Run locally
 ```bash
-cp com.mmt.faretracker.plist ~/Library/LaunchAgents/
-launchctl load ~/Library/LaunchAgents/com.mmt.faretracker.plist
-```
-
-If the laptop is asleep/off at 10 AM, that day is missed — which is why the
-cloud option above is recommended for a clean daily fare curve.
-
-## Run manually anytime
-
-```bash
-cd /Users/isg/Desktop/MMT && python3 capture.py
+cd ~/Desktop/MMT && python3 capture.py
 ```

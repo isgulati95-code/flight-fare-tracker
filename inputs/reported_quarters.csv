@@ -1,0 +1,5 @@
+quarter,period_end,ask_mn,rpk_mn,plf,yield_inr,ticket_rev_mn,ancillary_rev_mn,rev_ops_mn,other_income_mn,finance_income_mn,fuel_mn,forex_mn,total_expense_mn,pbt_mn,cask_ex_fuel_fx,inr_usd_avg,inr_usd_close,source
+Q2FY26,2025-09-30,41220,34000,0.825,4.69,159460,,185553,10442,8294,59618,28921,220812,-24817,3.01,87.06,88.79,IndiGo history (Desktop/Claude/IndiGo) + Q2FY27 deck prior-year column
+Q3FY26,2025-12-31,45413,38400,0.846,5.33,204672,,234719,10687,,69445,11134,224319,5622,2.96,89.00,89.88,IndiGo history (Desktop/Claude/IndiGo)
+Q1FY27,2026-06-30,43503,36200,0.833,6.04,218648,,245841,10300,10043,108329,825,258525,-2384,3.20,95.02,94.66,IndiGo history (Desktop/Claude/IndiGo)
+Q2FY27,2026-09-30,40797,32800,0.803,6.30,206522,24809,233638,9481,8220,99668,13332,261884,-18765,3.4479,95.09,95.85,Q2 FY27 earnings deck + results release

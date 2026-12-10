@@ -1,73 +1,62 @@
 # Flight Fare Tracker
 
-Tracks daily fares for selected sectors/airlines/flights across several booking
-horizons, using **SerpAPI's Google Flights** engine, and renders a dashboard.
+Tracks daily fares on 8 routes with **SerpAPI's Google Flights** engine, plus national
+aviation metrics from the **Ministry of Civil Aviation**, and publishes a dashboard and
+two Excel downloads: https://isgulati95-code.github.io/flight-fare-tracker/
 
 ## What it captures
 
-### A. Flight fares (SerpAPI / Google Flights)
-- **Sectors:** Delhi→Mumbai, Delhi→Bengaluru, Delhi→Jaipur, Pune→Bengaluru
-- **Airlines:** IndiGo & Air India (Delhi–Jaipur and Pune–Bengaluru are IndiGo-only)
-- **Time slots:** 3 popular windows — Early morning ~06:30, Morning ~09:00, Evening ~18:30
-  (nearest nonstop flight to each anchor)
-- **Booking horizons:** +1 week, +3 weeks
-- Cost = sectors × horizons = **8 API calls/day** (~240/month, within the free 250).
+### A. Fares (SerpAPI / Google Flights) — on your button press
+- **Daily routes (every press):** Delhi→Mumbai, Bengaluru→Mumbai, Delhi→Hyderabad, Delhi→Goa,
+  Mumbai→Chennai, Delhi→Dubai (nonstop).
+- **Rotation routes (international, IndiGo-heavy):** Mumbai→Singapore, Delhi→London (up to 1 stop),
+  Mumbai→Dubai, Mumbai→Abu Dhabi, Delhi→Bangkok, Hyderabad→Dubai, Mumbai→Jeddah. Each press
+  searches the ones captured longest ago, as many as the month's spare budget allows.
+- **Horizon:** travel 14 days ahead, every flight returned. Plus **Delhi→Mumbai 3 days ahead**
+  (`CLOSE_IN` in `config.py`) so the same travel date is priced both 14 and 3 days out.
+- **Per flight:** price, times, stops, aircraft, legroom, "often delayed 30+ min", CO₂.
+- **Per search, Google's price insights:** cheapest fare, low/typical/high verdict, typical
+  range, and ~60 days of daily price history for that travel date (the booking curve).
+- **Budget:** 7 fixed searches per press, plus rotation. Each press reads the searches left
+  from SerpAPI (a free call) and spends only the surplus over what the fixed searches need for
+  the rest of the month, keeping 5 spare — so the month never passes the free 250. Pressing
+  every day ≈ each rotation route weekly; pressing 80% of days ≈ every 3–4 days.
+  A search already stored today is skipped, so pressing twice costs nothing.
 
-Every returned nonstop flight is stored in `prices.db`; the dashboard selects the
-slots × airlines × horizons at view time (edit `config.py` anytime, no re-capture).
+### B. National aviation (civilaviation.gov.in/dashboard) — automatic, several times a day
+Domestic & international departures, passengers, movements and footfalls; per-airline
+load factor and on-time performance. The source shows only the previous day, so the
+scheduled job runs 5×/day (free — no SerpAPI) to avoid losing days. Values unchanged for
+3+ days in a row (or a whole card unchanged) are flagged as stale and left out of averages.
 
-### B. National aviation activity (civilaviation.gov.in)
-Scraped daily from the Ministry of Civil Aviation home-page dashboard (shows the
-previous day): domestic & international **departing flights and passengers**, plus
-per-airline **passenger load factor** and **on-time performance**. Stored in
-`aviation.db` as a growing daily history.
+## The dashboard
+- **Data health** — days captured, searches used, latest aviation report, airline coverage.
+- **What changed** — rolling 7-day signals (fare moves, Google's verdict, load factor…).
+- **Fare index** — like-for-like weekly index: same flights week to week (geometric mean of
+  their price changes), adjusted for travel weekday, routes weighted equally, chain-linked.
+- **Period tables** — fare index, load factor, on-time, departures, passengers (MoM / QoQ).
+- **Season check** — latest cheapest fare vs Google's typical range for this time of year.
+- **Booking curve**, **Air India vs IndiGo** gap, **IndiGo load factor vs fares** (charts).
+- **Routes** — up to 5 flights per airline per route, month average + latest, trend sparkline.
 
-### Downloads
-Two Excel workbooks are regenerated every run and linked on the dashboard:
-- `fares.xlsx` — all raw flight fares + a curated slot view
-- `aviation.xlsx` — daily long history + pivot sheets (load factor, traffic)
-
-## Setup
-
+## Run
 ```bash
 pip3 install -r requirements.txt
+python3 capture.py               # fares + aviation + dashboard + Excel (needs the SerpAPI key)
+python3 capture.py --skip-fares  # aviation + dashboard + Excel only (no searches)
 ```
-
-Provide your SerpAPI key one of these ways:
-- save it in `serpapi_key.txt` (already done), or
-- `export SERPAPI_KEY=your_key`
-
-## Run a capture
-
-```bash
-python3 capture.py
-```
-
-One command does everything: SerpAPI fare capture → aviation scrape → rebuild
-`dashboard.html` → refresh `fares.xlsx` and `aviation.xlsx`.
-Open `dashboard.html` in a browser to view it.
-
-## Automating it daily (no laptop needed)
-
-See `SCHEDULING.md`. Recommended: **GitHub Actions** runs `capture.py` in the
-cloud every day at 10:00 IST and commits the updated data + dashboard back.
+Key: `SERPAPI_KEY` env var or `serpapi_key.txt` (gitignored — never commit it).
 
 ## Files
-
 | File | Purpose |
 |---|---|
-| `config.py` | Sectors, airlines, time slots, horizons — edit to change scope |
-| `capture.py` | Daily run: SerpAPI fares + aviation scrape + dashboard + Excel |
-| `aviation_capture.py` | Scrapes civilaviation.gov.in daily metrics into `aviation.db` |
-| `render_dashboard.py` | Builds the self-contained `dashboard.html` |
+| `config.py` | Routes, horizon, close-in searches, display settings |
+| `capture.py` | A run: fare searches (+ insights) → aviation → dashboard → Excel |
+| `aviation_capture.py` | Scrapes the MoCA daily dashboard into `aviation.db` |
+| `analytics.py` | Fare index, booking curve, airline gap, Google check, health, signals |
+| `charts.py` | Inline-SVG charts (no JavaScript) |
+| `render_dashboard.py` | Builds `dashboard.html` (published as `index.html`) |
 | `export_excel.py` | Builds `fares.xlsx` and `aviation.xlsx` |
-| `prices.db` / `aviation.db` | SQLite stores (fares / aviation), history grows daily |
-| `dashboard.html` | The dashboard (regenerated each run) |
-| `.github/workflows/capture.yml` | Cloud scheduler — runs daily at 10:00 IST |
-
-## Scaling up later
-
-Edit `config.py` — add sectors to `SECTORS`, horizons to `HORIZONS`.
-Cost = `len(SECTORS) × len(HORIZONS)` API calls per day (currently 4 × 2 = 8).
-The full 19-sector wishlist ≈ (19 routes × 6 horizons) ≈ 114 calls/day, which
-needs a paid SerpAPI plan.
+| `prices.db` / `aviation.db` | SQLite history (tables `prices`, `price_insights`, `price_history`; `aviation`) |
+| `.github/workflows/capture.yml` | The fare button (Actions → Daily fare capture → Run workflow) |
+| `.github/workflows/aviation.yml` | Scheduled aviation-only job |
