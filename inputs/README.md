@@ -9,4 +9,7 @@ update them and the private dashboard (on the owner's Mac) can pull them.
   release. Money in ₹ million; `plf` as a fraction; `cask_ex_fuel_fx` is the deck's "CASK ex fuel
   ex forex" (₹, net of finance income).
 
+- `schedules.csv` — DGCA-approved seasonal schedules (summer late Mar–late Oct, winter late Oct–late
+  Mar): weekly departures in total and per airline, plus later cuts as notes.
+
 Nothing in the tracker itself reads these files.

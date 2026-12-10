@@ -1,0 +1,8 @@
+season,start,end,airline,weekly_departures,note,source
+W25,2025-10-26,2026-03-28,Total,26495,126 airports,IANS 24 Oct 2025 (ianslive.in) quoting the DGCA/MoCA approval
+W25,2025-10-26,2026-03-28,IndiGo,15014,,IANS 24 Oct 2025 (ianslive.in)
+W25,2025-10-26,2026-03-28,Air India,4277,,IANS 24 Oct 2025 (ianslive.in)
+W25,2025-10-26,2026-03-28,Air India Express,3171,,IANS 24 Oct 2025 (ianslive.in)
+W25,2025-10-26,2026-03-28,SpiceJet,1568,,IANS 24 Oct 2025 (ianslive.in)
+W25,2025-10-26,2026-03-28,Akasa Air,1027,,IANS 24 Oct 2025 (ianslive.in)
+W25,2025-12-09,2026-03-28,IndiGo (after cut),,DGCA ordered IndiGo to cut its winter schedule by 10% after mass cancellations,Business Today 9 Dec 2025
