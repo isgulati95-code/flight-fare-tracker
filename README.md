@@ -14,6 +14,8 @@ two Excel downloads: https://isgulati95-code.github.io/flight-fare-tracker/
   searches the ones captured longest ago, as many as the month's spare budget allows.
 - **Horizon:** travel 14 days ahead, every flight returned. Plus **Delhi→Mumbai 3 days ahead**
   (`CLOSE_IN` in `config.py`) so the same travel date is priced both 14 and 3 days out.
+- **Peak travel dates** (`PEAKS` in `config.py`: Christmas, New Year, Holi, summer, Diwali) are
+  priced about once a week from 60 days out, ahead of the rotation routes, inside the budget.
 - **Per flight:** price, times, stops, aircraft, legroom, "often delayed 30+ min", CO₂.
 - **Per search, Google's price insights:** cheapest fare, low/typical/high verdict, typical
   range, and ~60 days of daily price history for that travel date (the booking curve).

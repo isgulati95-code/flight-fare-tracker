@@ -30,6 +30,21 @@ SECTORS = [
     {"sector": "BOM-JED", "origin": "BOM", "destination": "JED", "name": "Mumbai → Jeddah",       "scope": "international", "max_stops": 0, "every": "rotate"},
 ]
 
+# --- Peak travel dates ---------------------------------------------------------
+# Festival / holiday travel dates priced about once a week from 60 days out until
+# departure (one search per route each time, inside the monthly budget). Each search
+# also brings Google's ~60-day price history for that date.
+# (name, travel date, routes). Holi 22 Mar 2027 and Diwali 29 Oct 2027 (Delhi panchang).
+PEAKS = [
+    ("Christmas", "2026-12-24", ["DEL-GOI", "DEL-BOM"]),
+    ("New Year", "2026-12-31", ["DEL-GOI"]),
+    ("Holi weekend", "2027-03-19", ["DEL-BOM", "BLR-BOM"]),
+    ("Summer holidays", "2027-05-15", ["DEL-BOM", "DEL-DXB"]),
+    ("Diwali", "2027-10-26", ["DEL-BOM", "DEL-HYD"]),
+]
+PEAK_WINDOW_DAYS = 60
+PEAK_EVERY_DAYS = 7
+
 # --- SerpAPI budget -------------------------------------------------------------
 # Free plan: 250 searches a month. Each press reads the remaining count from
 # SerpAPI's account endpoint (free) and spends only the surplus over what the

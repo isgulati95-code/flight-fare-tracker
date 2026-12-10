@@ -237,24 +237,38 @@ def searches_left(api_key, conn, today):
 
 
 def plan_searches(conn, today, left):
-    """[(sector_dict, horizon_label, days_ahead)] for this press, within budget.
+    """[(sector_dict, horizon_label, travel_date)] for this press, within budget.
 
-    Fixed searches (daily routes x horizons, then close-in) come first, in that
-    priority. Rotation routes get only the surplus: what is left after reserving
-    the fixed searches for every press still expected this month (from this
-    month's pressing rate). Rotation picks the routes captured longest ago. A
-    second press on the same day only fills in fixed searches that failed."""
+    Priority: fixed searches (daily routes x horizons, then close-in), then peak travel
+    dates that are due (about weekly from 60 days out), then rotation routes from the
+    surplus - what is left after reserving the fixed searches for every press still
+    expected this month (from this month's pressing rate). Rotation picks the routes
+    captured longest ago. A second press on the same day only fills in what failed."""
     daily = [s for s in config.SECTORS if s.get("every", "daily") == "daily"]
     pool = [s for s in config.SECTORS if s.get("every") == "rotate"]
     by_sector = {s["sector"]: s for s in config.SECTORS}
-    fixed = [(s, label, days) for s in daily for label, days in config.HORIZONS]
-    fixed += [(by_sector[sec], label, days) for sec, label, days in getattr(config, "CLOSE_IN", [])
+    ahead = lambda days: (today + dt.timedelta(days=days)).isoformat()   # noqa: E731
+    fixed = [(s, label, ahead(days)) for s in daily for label, days in config.HORIZONS]
+    fixed += [(by_sector[sec], label, ahead(days)) for sec, label, days in getattr(config, "CLOSE_IN", [])
               if sec in by_sector]
 
     day0 = today.isoformat()
     done = {(r[0], r[1]) for r in conn.execute(
         "SELECT DISTINCT sector, horizon FROM prices WHERE capture_date=?", (day0,))}
     todo = [f for f in fixed if (f[0]["sector"], f[1]) not in done]
+
+    peaks = []
+    for name, date, routes in getattr(config, "PEAKS", []):
+        to_go = (dt.date.fromisoformat(date) - today).days
+        if not 0 < to_go <= getattr(config, "PEAK_WINDOW_DAYS", 60):
+            continue
+        for sec in routes:
+            label = f"peak:{name}"
+            last = conn.execute("SELECT MAX(capture_date) FROM prices WHERE sector=? AND horizon=?",
+                                (sec, label)).fetchone()[0]
+            if sec in by_sector and (not last or (today - dt.date.fromisoformat(last)).days
+                                     >= getattr(config, "PEAK_EVERY_DAYS", 7)):
+                peaks.append((by_sector[sec], label, date))
 
     days_in_month = calendar.monthrange(today.year, today.month)[1]
     pressed = conn.execute(
@@ -265,17 +279,18 @@ def plan_searches(conn, today, left):
     presses_left = max(1, round((days_in_month - today.day + 1) * rate))
     spend = max(0, left - config.BUDGET_RESERVE)
     todo = todo[:spend]                                   # never past the budget
-    surplus = spend - len(fixed) * presses_left            # beyond what fixed needs all month
+    peaks = peaks[:max(0, spend - len(todo))]
+    surplus = spend - len(fixed) * presses_left - len(peaks)   # beyond what fixed needs all month
     n_rot = 0
     if not done and surplus > 0:
-        n_rot = min(len(pool), math.ceil(surplus / presses_left), spend - len(todo))
-    main = config.HORIZONS[0][0]
+        n_rot = min(len(pool), math.ceil(surplus / presses_left), spend - len(todo) - len(peaks))
+    main, main_days = config.HORIZONS[0]
     last = dict(conn.execute("SELECT sector, MAX(capture_date) FROM prices WHERE horizon=? GROUP BY sector", (main,)))
     pool.sort(key=lambda s: last.get(s["sector"]) or "")
-    rot = [(s, label, days) for s in pool[:max(0, n_rot)] for label, days in config.HORIZONS[:1]]
+    rot = [(s, main, ahead(main_days)) for s in pool[:max(0, n_rot)]]
     info = (f"budget: {left} left, keep {config.BUDGET_RESERVE} spare; ~{presses_left} presses left this month "
-            f"(pressing {rate:.0%} of days) -> {len(todo)} fixed + {len(rot)} rotation search(es)")
-    return todo + rot, info
+            f"(pressing {rate:.0%} of days) -> {len(todo)} fixed + {len(peaks)} peak + {len(rot)} rotation search(es)")
+    return todo + peaks + rot, info
 
 
 def already_captured(conn, capture_date, sector, horizon):
@@ -298,8 +313,7 @@ def capture_fares():
     plan, info = plan_searches(conn, now.date(), left)
     print(f"[budget] {info} ({source})")
     calls = rows_inserted = skipped = 0
-    for sec, label, days in plan:
-        target_date = (now.date() + dt.timedelta(days=days)).isoformat()
+    for sec, label, target_date in plan:
         print(f"[{sec['sector']}] {label}  dep {target_date} ...", end=" ", flush=True)
         if already_captured(conn, capture_date, sec["sector"], label):
             print("already captured today, skipped (no credit used)")
